@@ -1,0 +1,633 @@
+<!doctype html><html lang=fi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Putti · Minigolf</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}body{margin:0;color:#123957;font:700 16px system-ui;text-align:center;background:#47caca;overflow:hidden}canvas,main{position:absolute;inset:0;width:100%;height:100%}main{pointer-events:none;padding:max(15px,env(safe-area-inset-top)) 14px max(21px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:space-between}button,.box{background:#fff9df;color:inherit;border:3px solid #123957;border-radius:20px;box-shadow:0 5px #123957;padding:13px 20px;font:bold 17px system-ui}button{pointer-events:auto;cursor:pointer}button:active{translate:0 4px;box-shadow:none}.hot{background:#ffbf43}h1{font:1000 italic clamp(44px,min(16vw,11vh),112px)/1 system-ui;letter-spacing:-.08em;margin:4px 0 15px;color:#fff8dc;-webkit-text-stroke:.065em #123957;paint-order:stroke fill;text-shadow:0 .085em #123957;transform:rotate(-5deg)}small{font-size:12px;letter-spacing:2px;font-weight:900}header{margin-top:5vh}footer{display:grid;gap:14px;width:min(300px,85vw);margin-bottom:3vh}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;width:min(100%,560px)}.row button,.row .box{padding:10px 14px}.panel{margin:auto;width:min(355px,96%);pointer-events:auto;max-height:88dvh;overflow:auto;touch-action:pan-y}.panel *{touch-action:pan-y}.panel button{margin:7px 3px}.panel h2{margin:8px}table{width:100%;font-size:14px}tr:nth-child(even){background:#12395710}.hint{font-size:14px;background:#123957;color:white;padding:11px 16px;border-radius:18px}main:has(.panel){background:#10345066} @media(max-height:500px){header{margin:0 auto 0 0}footer{width:175px;margin:0 0 0 auto}button{padding:8px;font-size:15px}}
+header{margin-top:1vh}footer{width:min(338px,94vw);gap:10px;margin-bottom:0}footer button,.pair button{padding:9px 10px;font-size:16px;border-radius:16px;box-shadow:0 3px #123957}.pair{display:flex;gap:6px;justify-content:center}.pair button{flex:auto}.pair button:nth-child(2):not(:last-child){flex:1;font-size:18px}.panel p{font-size:14px}.panel input{font:600 16px system-ui;user-select:text;padding:10px;margin:6px 0;width:95%;border-radius:12px;border:2px solid #123957}.panel td,.panel th{overflow-wrap:anywhere;max-width:100px}footer .pair:last-child button{font-size:13px;background:#123957;color:white} @media(max-height:600px){footer{width:240px;margin-left:auto;gap:6px}footer button,.pair button{font-size:13px;padding:6px}header{margin-right:auto}} header small{background:#123957de;color:#fff4cc;padding:5px 13px;border-radius:20px}.hint{max-width:96vw} </style><canvas></canvas><main></main><script>
+const original=[
+'Majakkalahti|2|oHoo/oooo/..oo/..oo/..So',
+'Koukku|2|Hoooo/....o/....o/....S',
+'Kaksoispoiju|2|oHo/oxo/ooo/oxo/oSo',
+'Salmi|3|Hoo/ooo/.o./.o./ooo/ooS',
+'Aallonmurtaja|3|Hoooo/oo.oo/...oo/Soooo',
+'Kivikko|3|ooHo/oxoo/ooox/xooo/ooxo/oSoo',
+'Neulansilmä|3|Hooo/..oo/..x./..oo/..oS',
+'Lokinsiipi|3|...H/...o/oooo/o.../ooS.',
+'Atolli|3|ooooo/o...o/H...S/o...o/ooxoo',
+'Porrasvesi|4|Ho.../.oo../..oo./...oo/....S',
+'Siksak|4|Hooo/...o/oooo/o.../oooS',
+'Karikko|3|Hoooo/ox.oo/oooxo/o.oo./oooS.',
+'Kaksoislahti|4|H.ooo/o.o.o/ooo.o/....o/..Soo',
+'Jäätie|3|oHoo/oiio/ixii/iiix/iixi/oSoo',
+'Revontuli|4|Hoooo/o...i/o.xii/o.i../ooiiS',
+'Pujottelu|4|ooH/o.x/oio/x.o/oio/o.x/Soo',
+'Pyörre|5|oooooo/o....o/o.Ho.o/o..o.i/oooo.i/.....S',
+'Yötön yö|5|Hoo.ooo/.xo.o.o/..ooi.x/..i...o/Soioooo'
+];
+let c=document.querySelector('canvas'),g=c.getContext('2d'),ui=document.querySelector('main'),D='#123957',cream='#fff9df',red='#ff5345',hyp=Math.hypot;
+let w,h,k,X,Y,n=0,count=1,turn=0,mode='home',balls=[],walls,tiles,posts,hole,start,nameC,par,drag,rolling=false,scores=[],clock=0,trail=[],saved;
+try{saved=JSON.parse(localStorage.saarigolf)}catch{}
+function save(){saved={layout:4,world,len,names:[...names],wind,n,count,turn,balls,scores};try{localStorage.saarigolf=JSON.stringify(saved)}catch{}}
+const PI=Math.PI,cos=Math.cos,sin=Math.sin,clamp=x=>Math.min(1,Math.max(0,x));
+const plans=[
+ [-1,.3,1],[0,1.55,0],[-1,-1,1,1],[0,.1,0],[1,-.8,-1],[-1,1,-1],[0,-1.5,-1,1],[1,.5,-1,.3],[-1,1,1,-1],
+ [1,-1,0,1],[-1,.9,-.9,1],[0,1.6,.2,-1],[1,-1,-1,0,1],[-1,-.2,1.3,-.6],[0,-1.4,0,1.4,0],[1,1,-1,.4,-1],[0,1.3,-1.2,0],[1,-.8,.7,-1,0]
+];
+const arrangements=['','b','g','v','r','bb','m','v','gb','br','gv','bg','rv','mb','vg','gr','vb','bvr'];
+let L,profile,outline,sections,shot,warning='',edgeSide,gate,ice,courseLayer;
+function smooth(list,u){let a=clamp(u)*(list.length-1),j=Math.min(list.length-2,Math.floor(a));return list[j]+(list[j+1]-list[j])*(1-cos((a-j)*PI))/2}
+let rough=[],fork=0,terrain=0,divider=[],tilt=0;
+function direct(u){return tilt*(clamp(u)-.5)}
+function widen(u){return fork?sin(PI*clamp((u-.09)/.82))**2:0}
+function rawCenter(u){
+ let v=clamp(u)*(profile.length-1),j=Math.min(profile.length-2,Math.floor(v)),f=v-j;
+ if((n+world+j)%3===1)f=f*f*(3-2*f);
+ return profile[j]+f*(profile[j+1]-profile[j])
+}
+function center(u){
+ if(fork)return direct(u)+fork*(.58+1.04*widen(u)+.12*widen(u));
+ if(gate===null)return rawCenter(u);
+ let dist=Math.abs(u-gate)*L,blend=clamp((dist-.42)/.92);
+ return rawCenter(gate)+(rawCenter(u)-rawCenter(gate))*blend
+}
+function widthAt(u){
+ if(fork)return 1.02+.92*widen(u);
+ let neck=gate===null?0:Math.max(0,1-Math.abs(u-gate)*L/1.16);
+ let bay=posts.reduce((r,p)=>p.a==='g'?Math.max(r,.35*Math.max(0,1-Math.abs(u*L-p.y)/1.23)):r,0);
+ return 1.39-.08*world/4-neck*.38+bay
+}
+// Profiles are measured from tee to cup.
+const relief=[0,1,2,3,4,0,5,6,2,1,4,3,0,5,6,2,1,7];
+function height(y){
+ let u=1-clamp(y/L);
+ const ramp=v=>v*v*(3-2*v),bump=(c,d)=>.5+.5*cos(PI*Math.min(1,Math.abs(u-c)/d));
+ switch(terrain){
+ case 1:return .41*bump(.28,.29);
+ case 2:return .42*bump(.73,.29);
+ case 3:return .65*(1-u);
+ case 4:return .62*u;
+ case 5:return .47*bump(.49,.43);
+ case 6:return .34*bump(.22,.23)+.4*bump(.76,.25);
+ case 7:return .54*ramp(clamp((u-.12)/.35))*(1-ramp(clamp((u-.62)/.36)));
+ default:return 0
+ }
+}
+function rise(y){return height(y)*Math.min(1.47,.205*L)}
+function P(x,y,z=0){return [X+k*x,Y+k*(.67*y-rise(y)-z)]}
+function elevation(){
+ if(!terrain)return '';
+ let path=Array.from({length:81},(_,i)=>(i?'L':'M')+(8+i*1.6)+' '+(26-29*height(L*(1-i/80)))).join(' ');
+ return '<svg style="display:block;margin:auto" width="144" height="31" viewBox="0 0 144 31" aria-label="Mäen sivukuva, lähtö vasemmalla ja reikä oikealla"><path d="'+path+' L136 29 H8Z" fill="#94dca6"/><path d="'+path+'" stroke="#175c52" stroke-width="2" fill="none"/><path d="M136 26V4" stroke="#123957" stroke-width="2"/><path d="M136 2l-10 4 10 4Z" fill="#ff5345"/><circle id="positionDot" r="4" stroke="#123957" stroke-width="1.6" fill="'+(turn?red:'white')+'"/></svg>'
+}
+function markPosition(){
+ if(mode!=='play'||!document.getElementById)return;
+ let dot=document.getElementById('positionDot');if(!dot)return;
+ let y=balls[turn].y;
+ dot.setAttribute('cx',8+128*(1-clamp(y/L)));dot.setAttribute('cy',21-29*height(y))
+}
+
+function load(){
+ [nameC,par]=courses[n].split('|');
+ L=5.1+n*.21+world*.16;
+ terrain=n===0?0:relief[(n+world*4)%18];
+ if(world===4&&n===3)terrain=3;
+ gate=null;fork=[5,9,13].includes(n)?((world+n)%2?1:-1):0;
+ tilt=fork*(n===5?.18:n===9?-.78:1.04);
+ divider=[];
+ let id=n===0?0:1+((n-1+world*3)%17);
+ profile=plans[id].map((v,i)=>v*(world%2?-1:1)*(.83+.03*world)+.26*sin(i*2+world+n));
+ if((world+n)%4===1)profile=[-1.32,-1.32,1.32,1.32].map(x=>x*(n%2?1:-1)*L/8.1);
+ if((world+n)%5===2)profile=[-L/4,L/4,-L/4];
+ let types=arrangements[n];if(world&&n>0)types=types.replace(/[grm]/g,a=>'grm'[('grm'.indexOf(a)+world)%3]);
+ if(fork){types='';L=n===5?5.8:n===9?6.6:7.3;terrain=n===5?0:n===9?3:1}
+ edgeSide=[8,11,14,16,17].includes(n)?((n+world)%2?1:-1):0;
+ if(fork)edgeSide=-fork;
+ ice=(world===4&&n%3!==0)||(!world&&[13,14,15,16,17].includes(n));
+ hole={x:fork?direct(0):center(0),y:0};start={x:fork?direct(1):center(1),y:L};posts=[];gate=null;
+ [...types].forEach((a,i)=>{
+ let u=types.length===1?.5:(i+1)/(types.length+1),x=center(u),y=L*u;
+ if(a==='v')gate=u;
+ if(a==='b'){let bend=center(u-.13)+center(u+.13)-2*x;x-=Math.sign(bend||1)*.68}
+ if(a==='g')x+=.23*(i?1:-1);
+ posts.push({a,x,y})
+ });
+ if(gate!==null)for(let p of posts)p.x=center(p.y/L)+(p.a==='b'?.45:0);
+ if(fork){
+ // The narrow channel follows the direct shot. A broad fairway bypasses the raised island.
+ let near=[],far=[];
+ for(let j=0;j<=32;j++){
+ let t=j/32,u=.31+.38*t,y=u*L,x=direct(u),off=.375+.06*cos(2*PI*t);
+ near.push([x+fork*off,y]);far.push([x+fork*(off+.10+1.12*sin(PI*t)),y])
+ }
+ divider=near.concat(far.reverse());
+ posts.push({a:'s',x:direct(.5),y:L/2})
+
+ }
+ sections=[];walls=[];outline=[];
+ for(let i=-16;i<=96;i++){
+ let u=clamp(i/80),theta=(i-u*80)*PI/32,rad=widthAt(u),y=u*L+rad*sin(theta),x=center(u);
+ let half=rad*cos(theta);
+ if((i<0&&(n+world)%3===0)||(i>80&&(n+world)%2===0)){
+ let t=Math.abs(i-u*80)/16;half=rad*(1-t);y=u*L+Math.sign(theta)*rad*t
+ }
+ sections.push([[x-half,y],[x+half,y]])
+ }
+ outline=sections.map(p=>p[0]).concat(sections.map(p=>p[1]).reverse());
+ for(let i=1;i<sections.length;i++)for(let j of [0,1]){
+ let A=sections[i-1][j],B=sections[i][j],gap=edgeSide===2*j-1&&(fork?Math.abs((i-16)/80-.5)<.225:Math.abs((i-16)/80-(n%2?.79:.21))<.082);
+ walls.push([...A,...B,gap])
+ }
+ // Allow room for the entire bumper and its raised cap even at the inside of a corner.
+ for(let p of posts)if(p.a==='b'||p.a==='g'){
+ let ox=p.x,oy=p.y,best=Infinity;
+ for(let j=-10;j<=10;j++)for(let i=-16;i<=16;i++){
+ let x=ox+i*.05,y=oy+j*.05,cost=i*i+j*j*2;
+ if(cost>=best)continue;
+ if(Math.abs(x-center(y/L))>.78)continue;
+ if(walls.every(([a,b,c,d])=>{
+ let [u,v]=segment({x,y},a,b,c,d);
+ return hyp(x-u,y-v)>(p.a==='b'?.58:.67)&&hyp(x-u,y-.37-v)>(p.a==='b'?.53:.63)
+ })){best=cost;p.x=x;p.y=y}
+ }
+ }
+ rough=[];
+ if(n!==0&&!fork){
+ for(let u of [.75,.27,.61,.39,.84,.16]){
+  if(rough.length>=1+(n%3===0))break;
+  let y=L*u,x=center(u)+((n+world+rough.length)%2?1:-1)*.52;
+  if(ice&&u>.52&&u<.82||posts.some(p=>hyp(p.x-x,p.y-y)<1.17)||rough.some(p=>hyp(p.x-x,p.y-y)<1.2))continue;
+  if(walls.every(([a,b,c,d])=>{let [i,j]=segment({x,y},a,b,c,d);return hyp(i-x,j-y)>.46}))rough.push({x,y})
+ }
+ }
+ balls=Array.from({length:count},()=>({...start,vx:0,vy:0,s:0}));turn=n%count;drag=null;rolling=false;trail=[];warning='';fit()
+}
+function fit(){
+ w=innerWidth;h=innerHeight;let r=Math.min(devicePixelRatio,2);c.width=w*r;c.height=h*r;g.setTransform(r,0,0,r,0,0);
+ let xs=outline.map(p=>p[0]),a=Math.min(...xs),b=Math.max(...xs),menu=mode==='home';
+ k=Math.min(.87*w/(b-a+.3),(menu?h*(saved?.34:.4):Math.max(h*.48,h-292))/(.67*L+3.1+Math.abs(rise(0)-rise(L))));
+ X=w/2-k*(b+a)/2;Y=h*(menu?(saved?.36:.39):.49)-k*(.335*L-.13-.5*(rise(0)+rise(L)));courseLayer=null
+}
+onresize=fit;
+function gapHint(){return warning||(fork?'Oikotie · varo puomia ja pudotusta':edgeSide?'Katkoviiva = pudotus':'Vedä taakse ja vapauta')}
+// A resting ball cannot occupy the opening where the paddle swings.
+function wheel(p,t){
+ let phase=(t-(p.delay||0))*.82;
+ return [0,1,2].map(j=>{
+ let a=phase+j*2*PI/3;
+ return {x:p.x+.73*cos(a),z:.83+.73*sin(a)}
+ })
+}
+function bladeHit(p,t,x){
+ // Rounded paddle cross section against the ball at the gate plane.
+ return wheel(p,t).some(v=>hyp(Math.max(0,Math.abs(x-v.x)-.16),v.z-.13)<=.213)
+}
+function arms(p,t,preview=false){
+ if(preview&&'rgms'.includes(p.a))return [];
+ if(p.a==='s'){
+ let extension=(.5+.5*Math.cos((t-(p.delay||0))*(2.5+.08*n)+world))**1.12;
+ return [[p.x+fork*.36,p.y,p.x+fork*(.32-.46*extension),p.y,.079]]
+ }
+
+ let {x,y,a}=p,rot=(t-(p.delay||0))*1.52;
+ if(a==='v'){
+ let side=widthAt(y/L);
+ return [[x-side,y,x-.55,y,.083],[x+.55,y,x+side,y,.083]]
+ }
+ if(a==='r')return [[x-.71*cos(rot),y-.71*sin(rot),x+.71*cos(rot),y+.71*sin(rot),.094]];
+ if(a==='m')x+=.51*sin(rot*1.35);
+ if(a==='g')return [[x,y,x,y,.173],...Array.from({length:5},(_,i)=>{let z=i*2*PI/5+rot*.66;return [x,y,x+.335*cos(z),y+.335*sin(z),.066]})];
+ return [[x,y,x,y,a==='b'?.355:.245]]
+}
+function segment(b,x,y,a,d){let u=a-x,v=d-y,z=clamp(((b.x-x)*u+(b.y-y)*v)/(u*u+v*v||1));return [x+u*z,y+v*z]}
+function outside(b){
+ let lo=0,hi=sections.length-1;
+ if(b.y<sections[lo][0][1]||b.y>sections[hi][0][1])return true;
+ while(hi-lo>1){let mid=(lo+hi)>>1;if(sections[mid][0][1]<b.y)lo=mid;else hi=mid}
+ let [a,c]=sections[lo],[d,e]=sections[hi],t=(b.y-a[1])/(d[1]-a[1]);
+ return b.x<a[0]+t*(d[0]-a[0])||b.x>c[0]+t*(e[0]-c[0])
+}
+function crossed(x,y,b,[u,v,a,d]){
+ let dx=b.x-x,dy=b.y-y,ex=a-u,ey=d-v,det=dx*ey-dy*ex;
+ if(!det)return false;
+ let t=((u-x)*ey-(v-y)*ex)/det,f=((u-x)*dy-(v-y)*dx)/det;
+ return t>=0&&t<=1&&f>=0&&f<=1
+}
+const sets=[original,...[["Kirsikkapolku|3|x.o./Hoob/oooo/..oo/..oS", "Lumpeet|3|...xH/...oo/....o/...or/..Soo", "Puro|3|.xHoom/.....o/....oo/.....o/.....S", "Kiviporras|3|oH../oo../rob./ooo./.oSo", "Teetupa|3|..xHo/...oo/..obo/..ooo/..oSo", "Varjolehto|3|H...../o.b.../oom.../ooo.../So....", "Bambusilta|3|Hooo/obo./xob./.ooo/oooS", "Koilampi|3|...H./.ooob/.oorb/oooo./ooo../oSo..", "Tuulikello|4|..H.../..oo../..oo../...omb/...oob/.Sooo.", "Saniaiset|4|oHoo/.xoo/.bro/...o/.ooo/..So", "Sammalportti|4|....H/...bo/....o/ooboo/ooo.b/ooS..", "Vesiputous|4|....../....Ho/....oo/.xoooo/.ooom./oSoob.", "Salapuutarha|4|oooo/boHo/xoob/ooo./oo../Sx..", "Karpit|4|..ox./Hoooo/ooooo/..oor/.bob./.oS..", "Kuukaari|4|.xooob/omo.oH/o.o..o/o...../oo..../ob..../oS....", "Lyhtykuja|4|ooo./Hooo/oxor/..oo/..oo/oboo/Soox", "Bonsai|5|...../oHb../ooo../oox.o/obooo/b..oo/...oS", "Iltarusko|5|oooH../ooo.../m.o.../o...../oo..../.oxb../xooS.."], ["Keidas|3|oHo./ooo./.oro/.xoo/oSo.", "Aamuhiekka|3|...../...oH/..ooo/...mb/.Soo.", "Dyynit|3|.xoH../orooo./oooo../oo..../S.....", "Palmukuja|3|.oHo/..oo/.oob/.xoo/.ooS", "Suolajärvi|3|Hooo./o.xmo/...o./..ooo/....S", "Kanjoni|3|.....o/..o.Ho/..oboo/.xo.o./.Soo..", "Saviruukku|3|xooH/roob/oo../ooo./Soo.", "Aavikkotuuli|3|o..../Hox../ooo../..mob/...oo/..oSo", "Basaari|4|..oHob/..oooo/....ro/...boo/....oo/....S.", "Tiimalasi|4|..Ho/..oo/..oo/.ooo/ooob/oSbb", "Aurinkokivi|4|Hooo./..boo/.oom./.oox./oo.../So...", "Karavaani|4|H...../ox..../oob.../.obo../.oooo./Sooo..", "Mirage|4|oooH/ooxo/oro./oox./ooo./ooSx", "Pyramidi|4|oox../Hoo../omox./oo.../oo.../Sx...", "Kallioholvi|4|....oH/..booo/..ooob/..ro../..ooox/...ooo/....So", "Silkkitie|4|Hooo/bx.o/...o/.xob/.ooo/.ooo/..oS", "Kultahiekka|5|...b./...Hb/...oo/...oo/.o.oo/oooom/Sooob", "Auringonlasku|5|...oHo/...xoo/...oo./...o../obob../ooo.../Soob.."], ["Laukaisu|3|oHoo/.oxm/..oo/...o/..oS", "Kiertorata|3|..oHo/...oo/...or/...oo/...Sb", "Kuuasema|3|..xHoo/...oob/.....o/....oo/....So", "Orion|3|..Ho/..xo/..om/.ooo/oSoo", "Tähtipöly|3|..Hoo/...bo/....b/..ooo/..Soo", "Satelliitti|3|....H./....ob/....oo/...oor/...oS.", "Venus|3|.oHo/.ooo/bomo/oobo/oooS", "Mars|3|.H.../.oo../.oo../.orb./.ooob/.Soo.", "Linnunrata|4|...ooo/...oHb/...ooo/...boo/....o./...bS.", "Saturnus|4|ooo./Ho../moo./oo../oox./ooSx", "Pulsari|4|oboob/oooH./o.o../ob.../o..../S....", "Komeetta|4|...oHo/...ooo/.xoroo/..ooox/.ooo../...oSo", "Tähtisumu|4|o.../Hoo./ooox/oomb/oxoo/Sooo", "Jupiter|4|ooooo/oHooo/...xr/..o.o/..ooo/.boSb", "Avaruusportti|4|.oH.../oob.../oo..../o...../booo../ooob../oSx...", "Andromeda|4|..Ho/ooob/oooo/oooo/mooo/oboo/..bS", "Valovuosi|5|...b./...Ho/...xo/boooo/ooooo/o...o/...bS", "Kotimatka|5|..bHoo/..oooo/..ro../.ooo../..o.../.bo..b/..oooS"], ["Ensilumi|3|o.../Ho../i.../orob/iooS", "Piparkakku|3|..Hix/..oi./..ob./.ioo./..So.", "Tonttula|3|.ooH../omoo../oob.../o...../S.....", "Kelkkamäki|3|..iH/..xo/.obo/oioi/Soo.", "Kuusikko|3|...Hi/....o/..ioi/.xoor/.Sooi", "Kaneli|3|oo..../Hox.../imi.../.iio../.iiS..", "Lahjapaja|3|Hooi/xoor/.ooi/..xo/..iS", "Rekiretki|3|H..../o..../ix.../obx../ioo../ooSo.", "Joulutähti|4|H...../ox..../oio.../iiooo./omio../.b.S..", "Lumiukko|4|xHo./.oox/..oo/..io/iibo/Sooo", "Kuurapuisto|4|..Hoo/...bo/...ro/...oo/...oi/..xoS", "Pakkasyö|4|mioooi/oo.oHx/ox..../io..../ii..../.S....", "Karkkikeppi|4|Hb../ooo./oo.o/xoir/xioo/.ooS", "Jäälinna|4|..Hox/..bio/...oo/..ib./.boo./.Soi.", "Poropolku|4|.H..../oi..../o...../i..b../oioo../mooo../.bSx..", "Lyhtymäki|4|Hiib/oooo/bxi./oo../i.../oo../boS.", "Revontulet|5|b..../Hb.../ioo../b.oi./..oor/oooio/.oiS.", "Jouluaatto|5|.iioo./.o.oH./.o..../om..../io..../oixb../oooSb."]]
+];let courses=original;
+const worlds=['Saarigolf','Kirsikkapuutarha','Dyynilaakso','Tähtisumu','Joulukylä'],themes=[null,['#ffe7da','#ffc1ce','#9783ad','#7bd693','#9eee97'],['#ffeb98','#ff995e','#bf5060','#efac52','#ffcb6b'],['#150e41','#49348f','#126397','#8164de','#a284fe'],['#163152','#356e94','#7ac8db','#6ac3bf','#8dd5cf']];
+let world=0,len=18,names=['Pelaaja 1','Pelaaja 2'],rank={},music=true,fx=true,wind=[0,0],time=0,age=0,ctx,buffers={},song,track=-1,quiet=0;
+try{rank=JSON.parse(localStorage.tourRank||'{}');({names,music,fx}=JSON.parse(localStorage.tourPrefs)||{names,music,fx})}catch{}
+function prefs(){try{localStorage.tourPrefs=JSON.stringify({names,music,fx})}catch{}}
+function clean(s){return s.replace(/[<>&"']/g,'').trim().slice(0,14)}
+function sound(){
+if(!window.AudioContext)return;
+if(!ctx){ctx=new AudioContext();for(let i=5;i<=8;i++)get(i)}
+if(ctx.state!=="running"&&navigator.userActivation?.isActive!==false)ctx.resume().catch(()=>{});if(!music||track!=world){song?.stop();song=null;track=-1}
+if(music&&track<0){let requested=track=world;get(requested).then(buf=>{if(track!==requested)return;if(!buf){track=-1;return}if(music&&track===world&&!song)song=play(buf,.32,true)})}}
+function get(i){return buffers[i]??=fetch(i+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).catch(()=>{delete buffers[i];return null})}
+function play(buf,v,loop=false){let s=ctx.createBufferSource(),a=ctx.createGain();s.buffer=buf;s.loop=loop;a.gain.value=v;s.connect(a);a.connect(ctx.destination);s.start();return s}
+function effect(i){if(ctx&&fx)get(i).then(b=>b&&play(b,.66))}
+document.onvisibilitychange=()=>{if(ctx)document.hidden?ctx.suspend():ctx.resume()}
+function controls(){return '<div class=pair><button onclick="music=!music;prefs();sound();this.textContent=label(0)">'+label(0)+'</button><button onclick="fx=!fx;prefs();sound();effect(5);this.textContent=label(1)">'+label(1)+'</button></div>'}
+function label(i){return (i?'Tehosteet ':'Musiikki ')+((i?fx:music)?'✓':'−')}
+function home(){mode='home';n=0;courses=sets[world];load();ui.innerHTML='<header><small>✦　MINIGOLF　✦</small><h1>Putti</h1></header><footer><div class=pair><button onclick="pick(-1)">‹</button><button onclick="choose()">'+worlds[world]+' ▾</button><button onclick="pick(1)">›</button></div><button class=hot onclick="setup()">Uusi peli</button>'+(saved?'<button onclick="resume()">Jatka · '+worlds[saved.world||0]+' '+(saved.n+1)+'/'+(saved.len||18)+'</button>':'')+'<button onclick="board()">Ennätykset</button>'+controls()+'</footer>'}
+function pick(d){world=(world+d+5)%5;sound();home()}
+function panel(html){ui.innerHTML='<div class="box panel">'+html+'</div>'}
+function choose(){panel('<h2>Valitse kenttä</h2>'+worlds.map((s,i)=>'<button style="width:95%" class="'+(world==i?'hot':'')+'" onclick="pick('+(i-world)+')">'+s+'</button>').join(''))}
+function toggle(a,b,val,fn){return '<div class=pair>'+[a,b].map(i=>'<button class="'+(i==val?'hot':'')+'" onclick="'+fn+'('+i+')">'+i+(b==18?' väylää':i==1?' pelaaja':' pelaajaa')+'</button>').join('')+'</div>'}
+function setup(){sound();panel('<h2>'+worlds[world]+'</h2>'+toggle(9,18,len,'lengthSet')+toggle(1,2,count,'players')+names.slice(0,count).map((s,i)=>'<input aria-label="Pelaaja '+(i+1)+'" maxlength=14 value="'+clean(s)+'" onfocus="this.select()" oninput="names['+i+']=clean(this.value)">').join('')+'<p>Vedä taakse ja vapauta. Nuolet osoittavat ylämäkeen. Yläreunan sivukuva näyttää pallon sijainnin mäessä. Salama antaa vauhtia. Vihreä valo kertoo, että portin keskeltä pääsee läpi. Pitkä heinä jarruttaa. Kultaisella oikotiellä on liikkuva puomi ja avoin reuna. Tähtäys ei ennakoi liikkuvia esteitä. Punaiselta katkoviivalta voi pudota.</p>'+'<button onclick="home()">Takaisin</button><button class=hot onclick="begin(count)">Aloita</button>')}
+function lengthSet(i){len=i;setup()}function players(i){count=i;setup()}
+function key(){return "curves-"+world+'-'+len}
+function record(){let list=rank[key()]||=[];balls.forEach((b,i)=>list.push({name:names[i],score:total(i),date:new Date().toLocaleDateString('fi-FI')}));list.sort((a,b)=>a.score-b.score);list.length=Math.min(10,list.length);try{localStorage.tourRank=JSON.stringify(rank)}catch{}}
+function board(i=len,old=false){len=i;let past=rank[world+'-'+len],r=old?past:rank[key()]||[];panel('<small>'+(old?'VANHAT RADAT':'ENNÄTYKSET')+' · TOP 10</small><h2>'+worlds[world]+'</h2>'+toggle(9,18,len,'board')+(r.length?'<table>'+r.map((v,j)=>'<tr><td>'+(j+1)+'.</td><td>'+clean(v.name)+'</td><td>'+v.date+'</td><th>'+v.score+'</th></tr>').join('')+'</table>':'<p>Ei vielä tuloksia</p>')+(past?'<button onclick="board(len,'+(!old)+')">'+(old?'Uudet radat':'Vanhat radat')+'</button>':'')+'<p>Vähiten lyöntejä voittaa. Tulokset tallentuvat tähän selaimeen.</p><button onclick="home()">Takaisin</button>')}
+function begin(m){names=names.map((s,i)=>clean(s)||'Pelaaja '+(i+1));prefs();sound();scores=[];count=m;n=0;next()}
+function next(){mode='play';load();breeze();hud();save()}
+function forkReset(){return [5,9,13].includes(n)}
+function resume(){world=saved.world||0;len=saved.len||18;names=saved.names||names;courses=sets[world];sound();mode='play';({n,count,scores}=saved);if(saved.advance||saved.layout!==4&&forkReset())return next();load();wind=saved.wind||[0,0];({turn,balls}=structuredClone(saved));
+if(saved.layout!==4)for(let b of balls)if(!b.done&&outside(b)){let u=clamp(b.y/L);b.x=center(u);b.y=L*u}
+hud();save()}
+function breeze(){let a=Math.random()*6.283,v=world&&n%3!=0&&Math.random()<.32?.48+Math.random()*.58:0;wind=[v*Math.cos(a),v*Math.sin(a)]}
+function weather(){let [x,y]=wind;return !world?'':!x?'Tyyni · ':(hyp(x,y)>.8?'Navakka ':'Tuuli ')+'<span style="display:inline-block;transform:rotate('+Math.atan2(.67*y,x)+'rad)">➜</span> · '}
+function total(i){return scores.reduce((s,r)=>s+r[i],0)}
+function hud(){mode='play';ui.innerHTML='<div class=row><button aria-label="Valikko" onclick="pause()">☰</button><div class=box><small>'+ (n+1)+' / '+len+'　 PAR '+par+'</small><br>'+nameC+elevation()+'</div><button aria-label="Tuloskortti" onclick="pause()">Σ '+total(turn)+'</button></div><div><p class=hint id=hint>'+weather()+gapHint()+'</p><div class=box style="background:'+(turn?'#ff9983':cream)+'">'+names[turn]+' · '+'Lyönti '+(balls[turn].s+1)+'</div></div>'}
+function pause(){if(!rolling){drag=null;card(false)}}
+function card(done){mode='card';let end=done&&n==len-1;let title=!done?'Tuloskortti':end?(count==1?'Kierros pelattu!':total(0)==total(1)?'Tasapeli!':''+names[total(0)<total(1)?0:1]+' voitti!'):balls.every(b=>b.s==1)?'Hole in one!':nameC+' ✓';
+ui.innerHTML='<div class="box panel"><h2>'+title+'</h2><table><tr><th>Väylä</th><th>Par</th><th>'+names[0]+'</th>'+(count==2?'<th>'+names[1]+'</th>':'')+'</tr>'+scores.map((r,j)=>'<tr><td>'+(j+1)+'</td><td>'+courses[j].split('|')[1]+'</td>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'<tr><th>Yht.</th><th>'+scores.reduce((a,r,j)=>a+Number(courses[j].split('|')[1]),0)+'</th>'+balls.map((_,i)=>'<th>'+total(i)+'</th>').join('')+'</tr></table><button class=hot onclick="'+(!done?'hud()':end?'begin(count)':'n++;next()')+'">'+(!done?'Jatka':end?'Pelaa uudelleen':'Seuraava väylä')+'</button><button onclick="home()">Valikko</button>'+controls()+'</div>'}
+
+function grassAt(x,y){return rough.some(p=>((x-p.x)/.39)**2+((y-p.y)/.43)**2<=1)}
+function step(b,t=time,live=false,preview=false){
+let px=b.x,py=b.y;
+let slope=(height(b.y-.01)-height(b.y+.01))*50;
+let speed=hyp(b.vx,b.vy),drift=Math.min(1,speed/1.2);
+let grass=grassAt(b.x,b.y),slick=ice&&b.y>L*.58&&b.y<L*.77;
+let inclined=Math.abs(slope)>.008&&!grass;
+let dragForce=grass?8.7:slick?2.25:3.4;
+// Preserve normal putting distance on level ground. On an incline use
+// velocity-dependent rolling resistance so gravity can restart the ball.
+if(inclined)dragForce=Math.min(dragForce,speed*(slick?1.12:1.75));
+let f=Math.max(0,1-dragForce/120/(speed||1));
+b.vx=b.vx*f+wind[0]*drift/120;
+b.vy=b.vy*f+(wind[1]*drift+(inclined?Math.sign(slope)*(.73+10*Math.abs(slope)):0))/120;
+if(!inclined&&speed<=dragForce/120)b.vx=b.vy=0;
+b.x+=b.vx/120;b.y+=b.vy/120;
+let contact=false;
+function hit(x,y,r,boost=false){let u=b.x-x,v=b.y-y,l=hyp(u,v);if(l>=r||!l)return;contact=true;u/=l;v/=l;b.x=x+r*u;b.y=y+r*v;let m=Math.min(0,b.vx*u+b.vy*v)*(boost?2.23:1.79);if(live&&m<-.9&&time>quiet){effect(boost?7:6);quiet=time+.09}b.vx-=m*u;b.vy-=m*v}
+
+if(fork&&b.y>.24*L&&b.y<.76*L){
+ let nearest,dist=.204;
+ for(let j=0;j<divider.length;j++){
+ let [u,v]=segment(b,...divider[j],...divider[(j+1)%divider.length]),d=hyp(u-b.x,v-b.y);
+ if(d<dist){dist=d;nearest=[u,v]}
+ }
+ if(nearest)hit(...nearest,.205)
+}
+if(!preview&&gate!==null){
+ let p=posts.find(v=>v.a==='v'),f=(p.y-py)/(b.y-py);
+ if(f>0&&f<=1&&bladeHit(p,t-(1-f)/120,px+(b.x-px)*f)){
+ b.y=py;b.vy*=-.74;if(live)effect(6)
+ }
+}
+for(let p of posts)if(Math.abs(p.y-b.y)<1.1)for(let [x,y,a,d,r] of arms(p,t,preview))hit(...segment(b,x,y,a,d),r+.13,p.a==='b')
+// Resolve contact against the closest point of the actual rendered rail.
+for(let pass=0;pass<3;pass++){
+ let best=.152,near;
+ let from=b.y<.24?0:2*(Math.floor(b.y*80/L)+11),to=b.y>L-.24?walls.length:2*(Math.ceil(b.y*80/L)+21);
+ for(let i=from;i<to;i++){
+ let [x,y,a,d,gap]=walls[i];if(gap)continue;
+ let [u,v]=segment(b,x,y,a,d),l=hyp(b.x-u,b.y-v);
+ if(l<best){best=l;near=[u,v]}
+ }
+ if(!near)break;
+ hit(...near,.153)
+}
+if(outside(b)){
+ if(edgeSide&&walls.some(w=>w[4]&&crossed(px,py,b,w))){
+ if(live){b.x=shot.x;b.y=shot.y;b.vx=b.vy=0;warning='Pallo putosi · palautettu';effect(6)}return 0
+ }
+ b.x=px;b.y=py;b.vx*=-.65;b.vy*=-.65
+}
+let cap=Math.max(1,hyp(b.vx,b.vy)/10);b.vx/=cap;b.vy/=cap;
+
+let [cx,cy]=segment(hole,px,py,b.x,b.y);
+if(hyp(cx-hole.x,cy-hole.y)<=.213){if(live)effect(8);b.done=true;b.vx=b.vy=0}
+// End a turn when gravity presses the ball against a solid support.
+b.rest=contact&&hyp(px-b.x,py-b.y)<.00065?(b.rest||0)+1:0;
+if(b.rest>36){b.vx=b.vy=0;b.rest=0}
+return b.vx||b.vy}
+function stop(){rolling=false;trail=[];if(balls.every(b=>b.done)){scores.push(balls.map(b=>b.s));if(n<len-1){saved={layout:4,world,len,names:[...names],n:n+1,count,scores,advance:true}}else {saved=null;record()};try{localStorage.saarigolf=JSON.stringify(saved)}catch{}card(true);return}
+let i=(turn+1)%count;if(!balls[i].done)turn=i;breeze();save();hud()}
+c.onpointerdown=e=>{if(mode!='play'||rolling||drag)return;c.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,p:0}}
+c.onpointermove=e=>{if(drag?.id!==e.pointerId)return;let a=drag.x-e.clientX,b=drag.y-e.clientY,l=hyp(a,b),u=a,v=b/.67;drag.p=Math.min(1,l/Math.min(145,w*.34,h*.25));let m=drag.p*8/(hyp(u,v)||1);drag.vx=u*m;drag.vy=v*m;document.getElementById('hint').innerHTML=weather()+'Voima '+Math.round(drag.p*100)+' %'}
+c.onpointerup=e=>{if(drag?.id!==e.pointerId)return;c.onpointermove(e);if(drag.p>.044){let b=balls[turn];warning="";shot={x:b.x,y:b.y};b.rest=0;b.vx=drag.vx;b.vy=drag.vy;b.s++;age=0;effect(5);rolling=true;document.getElementById('hint').textContent='· · ·'}else hud();drag=null}
+c.onpointercancel=()=>{drag=null;if(!rolling&&mode=='play')hud()}
+function poly(color,...p){g.fillStyle=color;g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.closePath();g.fill()}
+function dot(x,y,r,color,q=r){g.fillStyle=color;g.beginPath();g.ellipse(x,y,r,q,0,0,7);g.fill()}
+function line(color,r,...p){g.lineCap='round';g.lineJoin='round';g.strokeStyle=color;g.lineWidth=r;g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.stroke()}
+// Fixed per hole so both players see the same conditions after a reload.
+const forecast=['001203010201300120','201032010302120031','102031002130203012','010302100301203012','213123212331213123'];
+const motes=Array.from({length:420},(_,i)=>{
+ const frac=x=>x-Math.floor(x);
+ return [frac(Math.sin(i*37+1)*4573),frac(Math.sin(i*83+21)*8491),frac(Math.sin(i*13+2)*9147)]
+});
+function sky(t){
+ const strength=Number(forecast[world][n]);
+ if(!strength)return;
+ const wrap=(v,m)=>v-m*Math.floor(v/m),scale=Math.min(1.55,Math.max(.8,Math.min(w,h)/420));
+ const density=Math.min(1.8,w*h/340000)**.5;
+ const rain=world===0||(world===1&&[4,9,16].includes(n));
+ const side=mode==='home'?0:wind[0],dir=Math.abs(side)>.05?Math.sign(side):n%2?-1:1;
+ g.save();
+ if(rain){g.fillStyle='rgba(32,59,101,'+strength*.075+')';g.fillRect(0,0,w,h)}
+ if(world===2){
+ for(let j=0;j<strength*3;j++){
+ let [a,b,z]=motes[j+27],r=w*(.21+.18*z);
+ let x=wrap(a*(w+2*r)+dir*t*(28+z*38+strength*9)*scale,w+2*r)-r;
+ let y=h*(.12+b*.76)+18*Math.sin(t*.8+j);
+ g.save();g.translate(x,y);g.scale(r,scale*(24+z*44));
+ let fog=g.createRadialGradient(0,0,0,0,0,1);
+ fog.addColorStop(0,'#ffecabb0');fog.addColorStop(.53,'#ffce8370');fog.addColorStop(1,'#ffbb6600');
+ g.globalAlpha=.42;g.fillStyle=fog;g.fillRect(-1,-1,2,2);g.restore()
+ }}
+ if(world===3){
+ for(let j=0;j<strength+1;j++){
+ let [a,b,z]=motes[j+17],cycle=wrap(t*(.18+z*.13)+a,1);
+ if(cycle>.32)continue;
+ let x=(b-.15+cycle*2.7)*w,y=(z*.65+cycle)*h;
+ g.globalAlpha=Math.sin(cycle*Math.PI/.32)*.85;
+ for(let l=1;l<9;l++)line('rgba(179,244,255,'+(.82-l*.095)+')',scale*1.6,[x-(l-1)*8*scale,y-(l-1)*3*scale],[x-l*8*scale,y-l*3*scale]);
+ dot(x,y,2.4*scale,cream)
+ }
+ g.restore();return
+ }
+ let amount=Math.ceil([0,47,105,182][strength]*density*(world===1&&!rain?.45:world===4?1.55:1));
+ for(let i=0;i<amount;i++){
+ let [a,b,z]=motes[i],phase=t*(.6+z)+i,sz=(.65+z*1.9)*scale;
+ g.globalAlpha=.35+z*.55;
+ if(rain){
+ let v=(310+z*270+strength*40)*scale,lean=dir*(.08+strength*.04);
+ let x=wrap(a*w+t*v*lean,w),y=wrap(b*h+t*v,h+24)-12;
+ line('#d6f5ffb3',.48*sz,[x,y],[x+lean*sz*6,y+sz*6]);
+ }else if(world===2){
+ let x=wrap(a*w+dir*t*(52+z*79+strength*22)*scale,w),y=b*h+13*Math.sin(phase);
+ line('#fff0b299',sz*.64,[x,y],[x+sz*3,y-1])
+ }else{
+ let x=wrap(a*w+dir*t*(5+strength*5+z*10)*scale+14*Math.sin(phase),w+20)-10;
+ let y=wrap(b*h+t*(21+z*45+strength*7)*scale,h+20)-10;
+ if(world===1){g.save();g.translate(x,y);g.rotate(phase);dot(0,0,sz*2.4,i%2?'#fff5fb':'#f974a3',sz*(.42+.76*Math.abs(Math.sin(phase))));g.restore()}
+ else{dot(x,y,sz,'#fff');if(z>.92){line('#ffffffb0',.85,[x-sz*1.7,y],[x+sz*1.7,y]);line('#ffffffb0',.85,[x,y-sz*1.7],[x,y+sz*1.7])}}
+ }
+ }
+ g.restore()
+}
+
+function course(){
+ let pts=outline.map(p=>P(...p));
+ for(let [dz,col] of [[.62,'#0e203952'],[.46,'#102b44'],[.39,'#476073'],[.25,'#253950'],[.19,'#f2b058'],[.13,'#683935'],[.06,'#122c38']]){
+ let ring=pts.map(([x,y],i)=>[x,y+(dz+rise(outline[i][1])*Math.min(1,dz*2.35))*k]);poly(col,...ring);line(col,k*.12,...ring,ring[0])
+ }
+ let palette=[['#91dc56','#a1e562'],['#7bd693','#9eee97'],['#efac52','#ffcb6b'],['#8164de','#a284fe'],['#6ac3bf','#8dd5cf']][world];
+ poly(palette[0],...pts);g.save();g.clip();
+ for(let i=-17;i<18;i++)for(let j=-6;j<18;j++){
+ if((i+j)%2===0)continue;
+ let x=(i-j)*.73,y=(i+j)*.73;
+ if(Math.abs(x)>4||y< -2||y>L+2)continue;
+ let q=[P(x-.73,y),P(x,y-.73),P(x+.73,y),P(x,y+.73)];poly(palette[1],...q)
+ }
+ for(let i=1;i<sections.length;i++){
+ let [a,b]=sections[i-1],[d,e]=sections[i],y=d[1],slope=(height(y+.01)-height(y-.01))*50;
+ let quad=[P(...a),P(...b),P(...e),P(...d)];
+ if(ice&&y>L*.58&&y<L*.77)poly('#adf5fa',...quad);
+ g.globalAlpha=Math.min(.43,Math.abs(slope)*2.65);
+ poly(slope>0?'#10295b':'#fff6a5',...quad);g.globalAlpha=1
+ }
+ // Soft highlight across each crest, with contour ticks on the banks.
+ for(let i=17;i<96;i++){
+ let y=sections[i][0][1],x=center(y/L),r=widthAt(y/L);
+ if(height(y)>height(y-L/80)&&height(y)>height(y+L/80)){
+ for(let [dz,col] of [[.16,'#fff5a13a'],[.065,'#fffdda8a'],[.022,'#fffce7']])line(col,k*dz,P(x-r,y),P(x+r,y))
+ }
+ }
+ for(let i=20;i<=92;i+=8){
+ let y=sections[i][0][1],slope=(height(y+.01)-height(y-.01))*50;
+ if(Math.abs(slope)>.058){
+ let x=center(y/L),s=Math.sign(slope);
+ for(let side of [-1,1]){
+ let dx=side*(widthAt(y/L)-.32),tip=P(x+dx,y+s*.13);
+ let pts=[P(x+dx-.092,y),tip,P(x+dx+.092,y)];
+ line('#17405278',k*.067,...pts);line('#fffde4',k*.036,...pts)
+ }
+ }
+ }
+ if(fork){
+ for(let j=0;j<20;j++){
+ let a=.22+j*.028,b=a+.016;
+ line('#ffe684',.052*k,P(direct(a),a*L),P(direct(b),b*L))
+ }
+ }
+ for(let p of rough){
+  let [x,y]=P(p.x,p.y);
+  dot(x,y,.39*k,'#18563eb0',.27*k);
+  for(let i=0;i<78;i++){
+   let [u,v,z]=motes[i],a=2*PI*u,r=Math.sqrt(v),[X,Y]=P(p.x+.37*r*cos(a),p.y+.4*r*sin(a));
+   let H=(.047+.093*z)*k;
+   poly(['#286939','#509638','#86c747','#c6e86a'][i%4],[X-.032*k,Y],[X+.028*k,Y],[X+H*(u-.3),Y-H])
+  }
+ }
+ for(let [u,v,z] of motes){let y=(L+2)*v-1;dot(...P(center(y/L)+(u-.5)*2.65,y),k*.013*z,'#fffae355')}
+ g.restore();
+ for(let [dz,col,size] of [[.0,'#123957',.155],[.032,'#bb7432',.13],[.062,'#fff7cd',.097]]){
+ g.beginPath();for(let [x,y,a,b,gap] of walls)if(!gap){g.moveTo(...P(x,y,dz));g.lineTo(...P(a,b,dz))}
+ g.lineWidth=k*size;g.lineCap='round';g.strokeStyle=col;g.stroke()
+ }
+ if(fork){
+ for(let [z,col,border] of [[0,D,D],[.09,'#ba703e','#934832'],[.16,'#4ba78c','#ffda7c']]){
+ let points=divider.map(([x,y])=>P(x,y,z));poly(col,...points);line(border,.12*k,...points,points[0])
+ }
+ for(let j of [9,16,23]){let [x,y]=divider[j];dot(...P(x+fork*.39,y,.21),.155*k,'#176961',.09*k);dot(...P(x+fork*.39,y,.26),.125*k,'#a5e971',.096*k)}
+ }
+ walls.forEach(([x,y,a,b,gap],i)=>{if(gap&&i%4<2)line('#ff4036',.074*k,P(x,y),P(a,b))})
+}
+function beam(A,B,r,top,face){
+ let down=([x,y])=>[x,y+r*.48];
+ line(D,r*1.14,down(A),down(B));line(face,r,down(A),down(B));
+ line(D,r*1.07,A,B);line(top,r*.88,A,B);
+ line('#fff2bbab',r*.16,[A[0],A[1]-.23*r],[B[0],B[1]-.23*r])
+}
+function axle(A,r){
+ let [x,y]=A;
+ dot(x,y+r*.26,r,D);dot(x,y,r,'#91442c');dot(x,y,r*.84,'#ffb632');dot(x,y,r*.53,D);dot(x,y,r*.31,'#8dc6c6');dot(x-r*.16,y-r*.21,r*.14,cream)
+}
+
+// A rigid rotor sits in a single plane at the hub. Only the hub samples terrain.
+function rotorFrame(p,z){
+ const hub=P(p.x,p.y,z);
+ return {hub,point:(x,y)=>[hub[0]+k*(x-p.x),hub[1]+k*.67*(y-p.y)]}
+}
+function drawObject(p){
+ let {x,y,a}=p;
+ if(a==='v'){
+ let side=widthAt(y/L),A=P(x,y,.83),open=!bladeHit(p,time,x);
+ let timber=['#bd6841','#c04f52','#ae5931','#7865b9','#448dae'][world];
+ for(let s of [-1,1]){
+ let foot=P(x+s*.62,y,.07),cap=P(x+s*.62,y,.86);
+ beam(P(x+s*(side-.05),y,.09),foot,.17*k,'#ffc554','#9f4735');
+ beam(foot,cap,.144*k,timber,'#703949');
+ beam(P(x+s*.62,y,.57),P(x+s*.32,y,.84),.092*k,'#ffbc5f','#893b34');
+ dot(...foot,.043*k,cream)
+ }
+ beam(P(x-.68,y,.86),P(x+.68,y,.86),.174*k,timber,'#672d37');
+ for(let s of [-1,1]){let lamp=P(x+s*.62,y,.95);dot(...lamp,.099*k,D);dot(...lamp,.068*k,open?'#63ff90':'#ff593e')}
+ for(let v of wheel(p,time)){
+ let B=P(v.x,y,v.z);
+ let low= v.z<.343;
+ if(low)dot(...P(v.x,y),k*.245,'#15345066',k*.075);
+ beam(A,B,k*.096,'#f9b555','#984448');
+ beam([B[0]-.16*k,B[1]],[B[0]+.16*k,B[1]],k*.16,low?'#fa533e':'#ffbe48',low?'#98283a':'#ae5134');
+ for(let s of [-1,1])dot(B[0]+s*.14*k,B[1],k*.021,D)
+ }
+ axle(A,k*.151);return
+ }
+ if(a==='r'){
+ let [u,v,d,e]=arms(p,time)[0],{hub,point}=rotorFrame(p,.16);
+ let A=point(u,v),B=point(d,e);
+ line('#0a213c48',.226*k,[A[0],A[1]+.16*k],[B[0],B[1]+.16*k]);
+ beam(A,B,.192*k,'#fa6246','#8c293a');
+ for(let s of [-1,1]){
+ let t=s<0?.08:.92;
+ dot(A[0]*(1-t)+B[0]*t,A[1]*(1-t)+B[1]*t,k*.049,'#fff2b0')
+ }
+ axle(hub,k*.156);return
+ }
+ if(a==='s'){
+ let [u,v,d,e]=arms(p,time)[0],A=P(u,v,.12),B=P(d,e,.12);
+ line('#18304d66',.15*k,P(u,v),P(d,e));
+ beam(A,B,.156*k,'#ff5534','#9b273a');
+ dot(...A,.108*k,D);dot(...A,.063*k,'#ffd53d');dot(...B,.045*k,cream);return
+ }
+ if(a==='g'){
+ let [u,v]=P(x,y);dot(u,v,.43*k,'#152c4644',.27*k);
+ for(let [z,r,col] of [[.06,.192,D],[.135,.18,'#d78436'],[.17,.169,'#ffcd56']])dot(...P(x,y,z),k*r,col,k*r*.67);
+ let {hub,point}=rotorFrame(p,.17);
+ for(let [,,tx,ty] of arms(p,time).slice(1)){
+ let tip=point(tx,ty);
+ beam(hub,tip,.13*k,'#ffbe40','#94412a')
+ }
+ axle(hub,.105*k);return
+ }
+ if(a==='m')x=arms(p,time)[0][0];
+ let r=k*(a==='b'?.355:.245),[u,v]=P(x,y);
+ for(let [z,s,col] of [[0,1.08,D],[.26,1,'#a32a48'],[.49,1,'#ff4c3f'],[.64,.95,D],[.71,.86,a==='b'?'#ffbf1e':'#55ddee'],[.76,.68,'#b82f46']])dot(u,v-z*r,s*r,col,s*r*.66);
+ if(a==='b'){
+ let pts=[[.1,-.38],[-.38,.05],[-.03,.05],[-.19,.4],[.4,-.08],[.06,-.08]].map(([x,y])=>[u+x*r,v+(y-.76)*r]);poly('#ffef52',...pts)
+ }
+}
+const scenery=worlds.map((_,i)=>{const img=new Image();img.decoding='async';img.src='vista'+i+'.webp';return img})
+function landscape(q){
+ const img=scenery[world],m=Math.min(w,h),scale=Math.min(1.6,m/395);
+ g.save();
+ if(img.naturalWidth){
+ const ratio=img.naturalHeight/img.naturalWidth;
+ const wide=w/h>.85;
+ const H=wide?Math.max(h,w*ratio*.83):h;
+ const offset=wide?(H-h)*(.12+.026*(n%5)):0;
+ g.drawImage(img,0,-offset,w,H);
+ }else{
+ let pal=themes[world]||['#aff6df','#4bd5ce','#1999b9'];
+ let grad=g.createLinearGradient(0,0,0,h);
+ for(let i=0;i<3;i++)grad.addColorStop(i/2,pal[i]);
+ g.fillStyle=grad;g.fillRect(0,0,w,h)
+ }
+ let tint=g.createLinearGradient(0,0,0,h);
+ tint.addColorStop(0,['#ffe68110','#ffb75232','#5d419146'][Math.floor(n/6)]);
+ tint.addColorStop(.55,'#16345408');tint.addColorStop(1,'#0e245b22');
+ g.fillStyle=tint;g.fillRect(0,0,w,h);
+ // Tiny highlights glint independently of the weather.
+ for(let i=0;i<50;i++){
+ let [u,v,z]=motes[i],pulse=sin(q*(1.3+z)+i*4.4);
+ if(pulse<.58)continue;
+ let x=u*w,y=(.07+.86*v)*h,r=(pulse-.58)*scale*(5+7*z);
+ g.globalAlpha=(pulse-.58)*1.95;
+ dot(x,y,r,cream,.8*scale);dot(x,y,.8*scale,cream,r*(world===0?.45:1.16))
+ }
+ g.globalAlpha=1;
+ if(world===0||world===2){
+ for(let i=0;i<3;i++){
+ let x=((q*.026+.28+n*.19) % 1)*(w+160)-70-i*21*scale,y=h*(.22+.04*(n%3))+scale*(8*sin(q*.8+i)+i*6);
+ let wing=(2+3*sin(3*q+i))*scale;
+ line('#14384fca',1.8*scale,[x-7*scale,y-wing],[x-3*scale,y-2*scale],[x,y],[x+3*scale,y-2*scale],[x+7*scale,y-wing])
+ }
+ }
+ if(world===1){
+ for(let i=0;i<5;i++){
+ let [u,v]=motes[i+5],phase=(q*.33+u)%1;
+ g.globalAlpha=.52*(1-phase);g.beginPath();g.ellipse((i%2?.84:.16)*w,(.32+v*.39)*h,phase*26*scale,phase*12*scale,0,0,7);g.strokeStyle=cream;g.lineWidth=1.5;g.stroke()
+ }}
+ if(world===3){
+ let t=q*.14+n*.8;
+ g.translate(w*(.5+.425*cos(t)),h*(.5+.335*sin(t)));g.scale(scale,scale);g.rotate(t+.46);
+ for(let i of [-1,1]){
+ line(cream,2,[0,0],[14*i,0]);
+ poly('#59cfea',[i*7,-5],[i*20,-5],[i*20,5],[i*7,5]);
+ for(let j=8;j<20;j+=4)line('#294288',2,[i*j,-4],[i*j,4])
+ }
+ dot(0,0,6,D);dot(-1,-1,5,cream);dot(0,0,2,'#ffb541')
+ }
+ if(world===4){
+ for(let i=0;i<2;i++){
+ let offset=i?w:0,sign=i?-1:1;
+ let point=j=>[offset+sign*j*w*.045,h*(.085+.08*sin(j*.47)+.009*i)];
+ line('#163957',2,...Array.from({length:7},(_,j)=>point(j)));
+ for(let j=1;j<=6;j++){
+ let [x,y]=point(j);line(D,2,[x,y],[x,y+5]);let col=['#ffe167','#ff666d','#76f6d2'][j%3];
+ dot(x,y+8,scale*7,col+'44');dot(x,y+8,scale*3.1,col,scale*4);dot(x,y+7,1+.7*sin(q*2+j),cream)
+ }
+ }}
+ g.restore()
+}
+function render(t){
+ let q=t/1000;
+ landscape(q)
+ if(!courseLayer){
+ courseLayer=document.createElement('canvas');courseLayer.width=c.width;courseLayer.height=c.height;let old=g;g=courseLayer.getContext('2d');g.scale(c.width/w,c.height/h);course();g=old
+ }
+ g.drawImage(courseLayer,0,0,w,h);sky(q);
+ markPosition();
+ for(let p of posts){
+ // Cut away any foreground mechanism in the projected sightline of a ball.
+ g.save();
+ for(let b of balls){
+ if(b.done||Math.abs(b.x-p.x)>1.55||Math.abs(b.y-p.y)>4)continue;
+ let [u,v]=P(b.x,b.y),r=Math.max(5,k*.146);
+ g.beginPath();g.rect(0,0,w,h);g.moveTo(u+1.55*r,v-.82*r);g.arc(u,v-.82*r,1.55*r,0,2*PI);g.clip('evenodd')
+ }
+ drawObject(p);g.restore()
+ }
+ // Front rails occlude any raised moving pieces behind them.
+ for(let i=0;i<walls.length;i++){
+ let [a,b,d,e,gap]=walls[i];
+ if(!gap&&(d-a)*(i%2?1:-1)<-.002){
+ line('#74402a',k*.095,P(a,b,.016),P(d,e,.016));line('#fff7cd',k*.097,P(a,b,.062),P(d,e,.062))
+ }
+ }
+let [x,y]=P(hole.x,hole.y);dot(x,y,k*.253,cream,k*.17);dot(x,y,k*.213,'#123145',k*.143);line('#14474f55',k*.047,[x,y],[x+k*.83,y+k*.17]);line(D,k*.056,[x,y],[x,y-k*1.36]);line(cream,k*.026,[x-1,y],[x-1,y-k*1.36]);poly(red,[x,y-k*1.34],[x+k*(.74+.05*Math.sin(q*4)),y-k*1.11],[x,y-k*.87]);dot(x,y-k*1.39,k*.065,'#ffbc32');
+if(drag?.p>.044){let b={...balls[turn],vx:drag.vx,vy:drag.vy};for(let i=0;i<110;i++){if(!step(b,time+i/120,false,true))break;if(i%5==0)dot(...P(b.x,b.y,.07),k*.045,D)}}
+for(let i=0;i<trail.length;i++)dot(...P(...trail[i],.1),i*.008*k,'#ffffff77');
+balls.forEach((b,i)=>{if(b.done)return;let [x,y]=P(b.x,b.y),r=Math.max(5,k*.146);if(i!=turn&&!balls[turn].done&&hyp(b.x-balls[turn].x,b.y-balls[turn].y)<.28)return;
+if(i==turn&&!rolling){g.strokeStyle=cream;g.lineWidth=2;g.beginPath();g.ellipse(x,y,r*(2+.22*Math.sin(q*4)),r*1.2,0,0,7);g.stroke()}
+dot(x+r*.34,y,r*1.24,'#16375566',r*.56);y-=r*.82;dot(x,y,r*1.08,D);dot(x,y,r,i?'#c42d38':'#a7c7da');dot(x-r*.1,y-r*.18,.81*r,i?red:'white');dot(x-r*.35,y-r*.4,.26*r,'white')})
+}
+let last=0;
+function frame(t){clock+=Math.min(60,t-last);last=t;while(clock>=1000/120){clock-=1000/120;time+=1/120;
+ for(let p of posts)if('rgmvs'.includes(p.a)){
+ for(let i=0;i<balls.length;i++){
+ let b=balls[i];if(b.done||i!==turn||rolling||hyp(b.x-p.x,b.y-p.y)>1.1)continue;
+ if((p.a==='v'&&Math.abs(b.y-p.y)<.2&&bladeHit(p,time,b.x))||arms(p,time).some(([x,y,a,d,r])=>{let [u,v]=segment(b,x,y,a,d);return hyp(b.x-u,b.y-v)<r+.135})){p.delay=(p.delay||0)+1/120;break}
+ }
+ }
+ if(rolling){let b=balls[turn];trail.push([b.x,b.y]);if(trail.length>12)trail.shift();if(!step(b,time,true)||++age>2880){b.vx=b.vy=0;stop()}}}render(t);requestAnimationFrame(frame)}
+home();
+if(window.AudioContext){
+ const unlock=()=>{if(!ctx||ctx.state!=='running'||(music&&track<0)){sound();if(ctx.state!=='running')ctx.resume().catch(()=>{})}};
+ for(let e of ['pointerup','touchend','click','keydown'])document.addEventListener(e,unlock,true);
+ if(music)sound()
+}
+requestAnimationFrame(frame)
+</script></html>
